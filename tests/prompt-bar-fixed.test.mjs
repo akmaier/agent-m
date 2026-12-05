@@ -179,3 +179,38 @@ test("Clear conversation empties the conversation of the tab and what the bar sh
   assert.equal(messages(), 0);
   assert.equal(globalThis.sessionStorage.getItem(key).includes("hello"), false);
 });
+
+// TST-600200 · level: unit · module: MOD-prompt-bar
+// guards: UC-049
+// given: as TST-600034, the tab keeps no layout choice yet
+// input: startPromptBar, until the bar is drawn
+// expect: the bar is not in the side layout, its switch names the side layout and is not pressed; known positive: the bar's root holds its class "prompt-bar"
+test("the bar opens at the bottom, its switch names the side layout", async () => {
+  const it = await drawnBar();
+  const root = it.target.childNodes[0];
+  assert.ok(root.className.split(" ").includes("prompt-bar"), "known positive: the root is the bar");
+  assert.equal(root.classList.contains("side"), false);
+  const switchButton = one(it.target, "side-switch");
+  assert.equal(switchButton.textContent, "Side by side");
+  assert.equal(switchButton.getAttribute("aria-pressed"), "false");
+});
+
+// TST-600201 · level: unit · module: MOD-prompt-bar
+// guards: UC-049
+// given: as TST-600200
+// input: the switch, clicked twice
+// expect: after one click the bar carries the class "side", its switch says "At the bottom" and is pressed, and the tab keeps the choice; after the second click the class is gone and the switch is back to "Side by side"
+test("the switch toggles the side layout and the tab keeps it", async () => {
+  const it = await drawnBar();
+  const root = it.target.childNodes[0];
+  const switchButton = one(it.target, "side-switch");
+  switchButton.dispatchEvent(new Event("click"));
+  assert.equal(root.classList.contains("side"), true);
+  assert.equal(switchButton.getAttribute("aria-pressed"), "true");
+  assert.equal(switchButton.textContent, "At the bottom");
+  const kept = Array.from({ length: globalThis.sessionStorage.length }, (_, i) => globalThis.sessionStorage.key(i)).find((key) => key.endsWith("prompt-bar:side-by-side"));
+  assert.equal(kept !== undefined && globalThis.sessionStorage.getItem(kept), "true", "the choice is kept in the tab");
+  switchButton.dispatchEvent(new Event("click"));
+  assert.equal(root.classList.contains("side"), false);
+  assert.equal(switchButton.textContent, "Side by side");
+});

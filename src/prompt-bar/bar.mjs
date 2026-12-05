@@ -47,7 +47,7 @@ const CHOSEN = "prompt-bar:participant";
 const SESSION = "prompt-bar:session";
 const HEIGHT = "prompt-bar:height";
 // The part of the bar's free height the conversation takes above the split, and whether the console below it is folded away; the tab keeps both.
-const SPLIT = "prompt-bar:split", FOLDED = "prompt-bar:console-folded";
+const SPLIT = "prompt-bar:split", FOLDED = "prompt-bar:console-folded", SIDE = "prompt-bar:side-by-side";
 // The bar's height a person sets with its grip, in pixels: at least LOWEST, at most nine tenths of the window; a key press moves it by STEP.
 const LOWEST = 120, STEP = 40;
 const FIXED = "position: fixed; bottom: 0; left: 0; right: 0;";
@@ -909,7 +909,12 @@ export function startPromptBar(target, setup) {
     fold.type = "button";
     const split = el("div", "bar-split", splitGrip, fold);
     const foot = el("div", "bar-foot", notes, el("div", "buttons", send, stop));
-    const bar = el("section", "prompt-bar", grip, recorded, chooser, conversation, input, foot, split, status, followed);
+    // The switch in the bar's top line, beside the selector: at the bottom of the window (the default), or beside the page on a wide window (UC-049 1).
+    const sideSwitch = el("button", "side-switch", "Side by side");
+    sideSwitch.type = "button";
+    sideSwitch.setAttribute("aria-pressed", "false");
+    const topLine = el("div", "bar-top", chooser, sideSwitch);
+    const bar = el("section", "prompt-bar", grip, recorded, topLine, conversation, input, foot, split, status, followed);
     const shared = (share) => {
       const kept = Math.max(0.1, Math.min(0.9, share));
       conversation.style.flex = `${kept} 1 0`;
@@ -938,6 +943,17 @@ export function startPromptBar(target, setup) {
     try { heldSplit = readTabValue(store, SPLIT); heldFolded = readTabValue(store, FOLDED) === true; } catch { /* the tab keeps no values */ }
     if (typeof heldSplit === "number") shared(heldSplit);
     fold.addEventListener("click", () => folded(!status.hidden));
+    // Side by side: the bar stands at the right of the window beside the page (CSS, on a window at least 900 pixels wide); the class says so and the switch
+    // names the other layout. The choice is kept in the tab; a tab that keeps nothing opens at the bottom.
+    const sided = (on) => {
+      bar.classList.toggle("side", on);
+      sideSwitch.setAttribute("aria-pressed", on ? "true" : "false");
+      sideSwitch.textContent = on ? "At the bottom" : "Side by side";
+      try { writeTabValue(store, SIDE, on); } catch { /* the tab keeps no values */ }
+    };
+    sideSwitch.addEventListener("click", () => sided(!bar.classList.contains("side")));
+    let heldSide = false;
+    try { heldSide = readTabValue(store, SIDE) === true; } catch { /* the tab keeps no values */ }
     splitGrip.addEventListener("pointerdown", (event) => {
       if (status.hidden) return;
       event.preventDefault?.();
@@ -990,6 +1006,7 @@ export function startPromptBar(target, setup) {
     });
     target.replaceChildren(bar);
     folded(heldFolded);
+    sided(heldSide);
     // The jobs handed over on an earlier page of this tab go on being followed, and a plan's next piece run here goes on once the draft before it is dropped.
     let handedOver = null;
     try {
