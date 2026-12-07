@@ -214,3 +214,88 @@ test("the switch toggles the side layout and the tab keeps it", async () => {
   assert.equal(root.classList.contains("side"), false);
   assert.equal(switchButton.textContent, "Side by side");
 });
+
+// The document root as far as the side layout's width uses it: a `style` whose `setProperty` the test records (the shared DOM has no `style` object).
+function recordedRoot() {
+  const properties = new Map();
+  globalThis.document.documentElement = { style: { setProperty: (name, value) => properties.set(name, value) } };
+  return properties;
+}
+const pointer = (type, clientX, button = 0) => Object.assign(new Event(type), { clientX, button, pointerId: 1 });
+
+// TST-600202 · level: unit · module: MOD-prompt-bar
+// guards: UC-049
+// given: as TST-600200, a window 1400 CSS pixels wide, the bar switched to the side layout and drawn 400 pixels wide
+// input: the grip on the bar's left edge pressed with the left mouse button at x 1000, the pointer moved to x 900, then released
+// expect: the document root's `--prompt-bar-side-width` is `500px` (the bar grew by the 100 pixels the edge moved left), and the tab keeps 500; known positive: the grip is a vertical separator
+test("dragging the bar's left edge with the left mouse button sets the bar's width in the side layout", async () => {
+  const properties = recordedRoot();
+  Object.defineProperty(globalThis, "innerWidth", { configurable: true, value: 1400 });
+  const it = await drawnBar();
+  const root = it.target.childNodes[0];
+  one(it.target, "side-switch").dispatchEvent(new Event("click"));
+  root.offsetWidth = 400;
+  const edge = one(it.target, "side-grip");
+  assert.equal(edge.getAttribute("aria-orientation"), "vertical", "known positive: the grip is a vertical separator");
+  edge.dispatchEvent(pointer("pointerdown", 1000));
+  edge.dispatchEvent(pointer("pointermove", 900));
+  edge.dispatchEvent(pointer("pointerup", 900));
+  assert.equal(properties.get("--prompt-bar-side-width"), "500px");
+  const kept = Array.from({ length: globalThis.sessionStorage.length }, (_, i) => globalThis.sessionStorage.key(i)).find((key) => key.endsWith("prompt-bar:side-width"));
+  assert.equal(kept !== undefined && globalThis.sessionStorage.getItem(kept), "500", "the width is kept in the tab");
+});
+
+// TST-600203 · level: unit · module: MOD-prompt-bar
+// guards: UC-049
+// given: as TST-600202
+// input: the edge dragged with the left mouse button from x 1000 to x 0, then from x 1000 to x 1400; then pressed with the right mouse button and moved
+// expect: the width stops at 1080px (the page keeps 320 pixels of the 1400), then at 320px (the bar keeps 320 pixels); the right mouse button changes nothing
+test("the drag leaves the page and the bar each at least 320 pixels, and only the left mouse button drags", async () => {
+  const properties = recordedRoot();
+  Object.defineProperty(globalThis, "innerWidth", { configurable: true, value: 1400 });
+  const it = await drawnBar();
+  const root = it.target.childNodes[0];
+  one(it.target, "side-switch").dispatchEvent(new Event("click"));
+  const edge = one(it.target, "side-grip");
+  root.offsetWidth = 400;
+  edge.dispatchEvent(pointer("pointerdown", 1000));
+  edge.dispatchEvent(pointer("pointermove", 0));
+  edge.dispatchEvent(pointer("pointerup", 0));
+  assert.equal(properties.get("--prompt-bar-side-width"), "1080px");
+  edge.dispatchEvent(pointer("pointerdown", 1000));
+  edge.dispatchEvent(pointer("pointermove", 1400));
+  edge.dispatchEvent(pointer("pointerup", 1400));
+  assert.equal(properties.get("--prompt-bar-side-width"), "320px");
+  root.offsetWidth = 320;
+  edge.dispatchEvent(pointer("pointerdown", 1000, 2));
+  edge.dispatchEvent(pointer("pointermove", 500, 2));
+  assert.equal(properties.get("--prompt-bar-side-width"), "320px");
+});
+
+// TST-600204 · level: unit · module: MOD-prompt-bar
+// guards: UC-049
+// given: a tab that keeps the side layout and the width 600 (as TST-600202 leaves them), a window 1400 CSS pixels wide
+// input: startPromptBar on the next page of the tab, until the bar is drawn
+// expect: the bar opens in the side layout and the document root's `--prompt-bar-side-width` is `600px`
+test("the bar opens with the width the tab keeps", async () => {
+  Object.defineProperty(globalThis, "innerWidth", { configurable: true, value: 1400 });
+  const first = await drawnBar();
+  const firstRoot = first.target.childNodes[0];
+  one(first.target, "side-switch").dispatchEvent(new Event("click"));
+  firstRoot.offsetWidth = 400;
+  recordedRoot();
+  const edge = one(first.target, "side-grip");
+  edge.dispatchEvent(pointer("pointerdown", 1000));
+  edge.dispatchEvent(pointer("pointermove", 800));
+  edge.dispatchEvent(pointer("pointerup", 800));
+  const properties = recordedRoot();
+  const store = openStore("alice/agent-m");
+  const target = document.createElement("div");
+  startPromptBar(target, {
+    page: "main", store, instance: { repository: "alice/agent-m", host: instanceHost() }, product: () => null,
+    subject: () => subjectOf("use-case:UC-007", "UC-007 Derive use cases"), explain: () => document.createElement("details"), go: () => {},
+  });
+  await until(() => target.childNodes.length > 0, "the bar is drawn");
+  assert.equal(target.childNodes[0].classList.contains("side"), true);
+  assert.equal(properties.get("--prompt-bar-side-width"), "600px");
+});

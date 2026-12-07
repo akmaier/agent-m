@@ -306,18 +306,24 @@ details.explain > div { margin-top: .5rem; padding: .6rem .8rem; background: var
 .prompt-bar:has(.status:empty) .split-grip { cursor: default; }
 .prompt-bar:has(.status:empty) .split-grip::before { visibility: hidden; }
 .prompt-bar .following[hidden] { display: none; }
-/* The top line: the selector, and the switch to the side layout (UC-049 1). */
+/* The top line: the selector, and the switch to the side layout (UC-049 1). The edge that sets the side layout's width shows only there. */
+.prompt-bar .side-grip { display: none; }
 .prompt-bar .bar-top { display: flex; align-items: center; gap: .5rem; }
 .prompt-bar .bar-top .chooser { flex: 1 1 auto; min-width: 0; }
 .prompt-bar button.side-switch { font-size: .75rem; padding: .1rem .45rem; margin-left: auto; white-space: nowrap; }
 /* The side layout, on a window at least 900 pixels wide: the bar stands at the right, from the top to the bottom, and the page takes the rest of the
    width; the footer that holds the bar takes no height. A narrower window keeps the bottom. */
 @media (min-width: 900px) {
-  .prompt-bar.side { top: 0 !important; bottom: 0 !important; left: auto !important; right: 0; width: min(26rem, 40vw); height: 100vh !important;
+  /* The bar's width: the one the edge set (--prompt-bar-side-width, on the document root), or by default; the page keeps at least 320 pixels. */
+  :root { --prompt-bar-side: min(var(--prompt-bar-side-width, min(26rem, 40vw)), calc(100vw - 320px)); }
+  .prompt-bar.side { top: 0 !important; bottom: 0 !important; left: auto !important; right: 0; width: var(--prompt-bar-side); height: 100vh !important;
     max-height: 100vh !important; border-top: 0; border-left: 1px solid var(--line); box-sizing: border-box; overflow-y: auto; }
   .prompt-bar.side .bar-grip { display: none; }
   .site-frame-prompt-bar:has(> .prompt-bar.side) { height: 0 !important; }
-  body:has(> .site-frame-prompt-bar > .prompt-bar.side) { padding-right: min(26rem, 40vw); }
+  body:has(> .site-frame-prompt-bar > .prompt-bar.side) { padding-right: var(--prompt-bar-side); }
+  /* The edge between the page and the bar, which the left mouse button drags to set the bar's width. */
+  .prompt-bar.side .side-grip { display: block; position: fixed; top: 0; bottom: 0; right: calc(var(--prompt-bar-side) - 4px); width: 8px; cursor: ew-resize; touch-action: none; z-index: 1; }
+  .prompt-bar.side .side-grip:hover { background: var(--accent); opacity: .5; }
 }
 .prompt-bar button.fold { font-size: .75rem; padding: .1rem .45rem; margin-left: auto; }
 /* Where the message went takes one small line: "About …", "Sent to:" and the destinations run on, inline. */

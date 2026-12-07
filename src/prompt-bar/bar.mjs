@@ -48,6 +48,8 @@ const SESSION = "prompt-bar:session";
 const HEIGHT = "prompt-bar:height";
 // The part of the bar's free height the conversation takes above the split, and whether the console below it is folded away; the tab keeps both.
 const SPLIT = "prompt-bar:split", FOLDED = "prompt-bar:console-folded", SIDE = "prompt-bar:side-by-side";
+// The bar's width in the side layout, which the edge between page and bar sets; the page and the bar each keep at least NARROWEST pixels (UC-049 1).
+const SIDE_WIDTH = "prompt-bar:side-width", NARROWEST = 320;
 // The bar's height a person sets with its grip, in pixels: at least LOWEST, at most nine tenths of the window; a key press moves it by STEP.
 const LOWEST = 120, STEP = 40;
 const FIXED = "position: fixed; bottom: 0; left: 0; right: 0;";
@@ -914,7 +916,12 @@ export function startPromptBar(target, setup) {
     sideSwitch.type = "button";
     sideSwitch.setAttribute("aria-pressed", "false");
     const topLine = el("div", "bar-top", chooser, sideSwitch);
-    const bar = el("section", "prompt-bar", grip, recorded, topLine, conversation, input, foot, split, status, followed);
+    // The edge between the page and the bar in the side layout: dragged with the left mouse button, it sets the bar's width (UC-049 1).
+    const sideGrip = el("div", "side-grip");
+    sideGrip.setAttribute("role", "separator");
+    sideGrip.setAttribute("aria-orientation", "vertical");
+    sideGrip.setAttribute("aria-label", "Drag left or right with the left mouse button to set the width of the prompt bar");
+    const bar = el("section", "prompt-bar", grip, sideGrip, recorded, topLine, conversation, input, foot, split, status, followed);
     const shared = (share) => {
       const kept = Math.max(0.1, Math.min(0.9, share));
       conversation.style.flex = `${kept} 1 0`;
@@ -954,6 +961,30 @@ export function startPromptBar(target, setup) {
     sideSwitch.addEventListener("click", () => sided(!bar.classList.contains("side")));
     let heldSide = false;
     try { heldSide = readTabValue(store, SIDE) === true; } catch { /* the tab keeps no values */ }
+    // The width is one property of the document root, which both the bar's width and the room the page leaves for it read (look.css).
+    const widened = (width) => {
+      const widest = Math.max(NARROWEST, (globalThis.innerWidth ?? 1280) - NARROWEST);
+      const kept = Math.max(NARROWEST, Math.min(widest, Math.round(width)));
+      globalThis.document?.documentElement?.style?.setProperty("--prompt-bar-side-width", `${kept}px`);
+      sideGrip.setAttribute("aria-valuenow", String(kept));
+      try { writeTabValue(store, SIDE_WIDTH, kept); } catch { /* the tab keeps no values */ }
+      return kept;
+    };
+    let heldWidth = null;
+    try { heldWidth = readTabValue(store, SIDE_WIDTH); } catch { /* the tab keeps no values */ }
+    if (typeof heldWidth === "number") widened(heldWidth);
+    sideGrip.addEventListener("pointerdown", (event) => {
+      if (event.button !== 0 || !bar.classList.contains("side")) return;
+      event.preventDefault?.();
+      sideGrip.setPointerCapture?.(event.pointerId);
+      // The edge moves by as much as the pointer has moved since it was pressed; moving it left widens the bar.
+      const from = event.clientX, width = bar.offsetWidth || heldWidth || NARROWEST;
+      const move = (moved) => { heldWidth = widened(width - (moved.clientX - from)); };
+      const end = () => { sideGrip.removeEventListener("pointermove", move); sideGrip.removeEventListener("pointerup", end); sideGrip.removeEventListener("pointercancel", end); };
+      sideGrip.addEventListener("pointermove", move);
+      sideGrip.addEventListener("pointerup", end);
+      sideGrip.addEventListener("pointercancel", end);
+    });
     splitGrip.addEventListener("pointerdown", (event) => {
       if (status.hidden) return;
       event.preventDefault?.();
