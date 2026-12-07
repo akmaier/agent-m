@@ -75,8 +75,9 @@ enters the repository the way every proposal does.
 1. On every page of the dashboard, the prompt bar is attached to the bottom of the window, unless the author has switched it
    to the side layout with the switch in its top line: then, on a window at least 900 CSS pixels wide, the bar stands at
    the right of the window beside the page, from the top to the bottom, and the page takes the rest of the width; on a
-   narrower window the bar stays at the bottom. The switch is kept in this browser tab, and the bar opens at the bottom
-   until it is switched. Agent M first reads this
+   narrower window the bar stays at the bottom. In the side layout, the author drags the edge between the page and the
+   bar with the left mouse button to set the bar's width; the page and the bar each keep at least 320 CSS pixels. The
+   switch and the width are kept in this browser tab, and the bar opens at the bottom until it is switched. Agent M first reads this
    browser's configuration: its endpoints, and the CLI sessions its Bridges offer, each once for each model it offers.
    Right above the bar, a small selector names the endpoint or CLI session the bar talks to, with its model and the place
    where it processes data, as the configuration declares them — `hub · claude-opus-5-5 — Anthropic, USA`. With one
